@@ -1,0 +1,138 @@
+-- Haidz Fly GUI v2 - Full Lua - Có kéo frame, nút ẩn/hiện, tự sửa khi chết
+local Players = game:GetService("Players")
+local RunService = game:GetService("RunService")
+local player = Players.LocalPlayer
+
+local hrp
+local flying = false
+local bodyGyro, bodyVelocity
+
+-- Cập nhật nhân vật khi chết
+local function updateCharacter()
+    local char = player.Character or player.CharacterAdded:Wait()
+    hrp = char:WaitForChild("HumanoidRootPart")
+end
+updateCharacter()
+
+player.CharacterAdded:Connect(function()
+    stopFly()
+    updateCharacter()
+end)
+
+-- Xóa GUI cũ nếu có
+if player:FindFirstChild("PlayerGui"):FindFirstChild("HaidzFlyGui") then
+    player.PlayerGui:FindFirstChild("HaidzFlyGui"):Destroy()
+end
+
+-- Tạo GUI
+local gui = Instance.new("ScreenGui")
+gui.Name = "HaidzFlyGui"
+gui.ResetOnSpawn = false
+gui.Parent = player:WaitForChild("PlayerGui")
+
+-- Nút ẩn/hiện menu
+local toggleButton = Instance.new("TextButton")
+toggleButton.Size = UDim2.new(0, 100, 0, 30)
+toggleButton.Position = UDim2.new(0, 10, 0, 10)
+toggleButton.BackgroundColor3 = Color3.fromRGB(150, 0, 0)
+toggleButton.TextColor3 = Color3.new(1, 1, 1)
+toggleButton.Font = Enum.Font.GothamBold
+toggleButton.TextSize = 14
+toggleButton.Text = "Ẩn Menu"
+toggleButton.Parent = gui
+
+-- Khung giao diện chính
+local frame = Instance.new("Frame")
+frame.Size = UDim2.new(0, 200, 0, 110)
+frame.Position = UDim2.new(0, 20, 0.3, 0)
+frame.BackgroundColor3 = Color3.fromRGB(200, 0, 0)
+frame.BorderSizePixel = 0
+frame.Active = true           -- Cho phép tương tác chuột
+frame.Draggable = true        -- Cho phép kéo frame
+frame.Parent = gui
+
+-- Tiêu đề
+local title = Instance.new("TextLabel")
+title.Size = UDim2.new(1, 0, 0, 30)
+title.Text = "Haidz Fly GUI"
+title.TextColor3 = Color3.new(1, 1, 1)
+title.Font = Enum.Font.GothamBold
+title.TextSize = 20
+title.BackgroundTransparency = 1
+title.Parent = frame
+
+-- Nút bật/tắt bay
+local flyBtn = Instance.new("TextButton")
+flyBtn.Size = UDim2.new(1, -10, 0, 30)
+flyBtn.Position = UDim2.new(0, 5, 0, 35)
+flyBtn.Text = "Toggle Fly"
+flyBtn.BackgroundColor3 = Color3.fromRGB(255, 100, 100)
+flyBtn.TextColor3 = Color3.new(1, 1, 1)
+flyBtn.Font = Enum.Font.Gotham
+flyBtn.TextSize = 16
+flyBtn.Parent = frame
+
+-- Ô nhập tốc độ
+local speedBox = Instance.new("TextBox")
+speedBox.Size = UDim2.new(1, -10, 0, 25)
+speedBox.Position = UDim2.new(0, 5, 0, 75)
+speedBox.PlaceholderText = "Speed"
+speedBox.Text = "50"
+speedBox.BackgroundColor3 = Color3.fromRGB(255, 255, 255)
+speedBox.TextColor3 = Color3.new(0, 0, 0)
+speedBox.Font = Enum.Font.Gotham
+speedBox.TextSize = 16
+speedBox.ClearTextOnFocus = false
+speedBox.Parent = frame
+
+-- Ẩn/hiện menu
+local isVisible = true
+toggleButton.MouseButton1Click:Connect(function()
+    isVisible = not isVisible
+    frame.Visible = isVisible
+    toggleButton.Text = isVisible and "Ẩn Menu" or "Hiện Menu"
+end)
+
+-- Hàm dừng bay
+function stopFly()
+    flying = false
+    flyBtn.Text = "Toggle Fly"
+    RunService:UnbindFromRenderStep("HaidzFly")
+    if bodyGyro then bodyGyro:Destroy() end
+    if bodyVelocity then bodyVelocity:Destroy() end
+    if hrp then hrp.Velocity = Vector3.zero end
+end
+
+-- Hàm bắt đầu bay
+local function startFly()
+    if not hrp then return end
+    flying = true
+    flyBtn.Text = "Stop Flying"
+
+    bodyGyro = Instance.new("BodyGyro")
+    bodyGyro.P = 9e4
+    bodyGyro.MaxTorque = Vector3.new(9e9, 9e9, 9e9)
+    bodyGyro.CFrame = workspace.CurrentCamera.CFrame
+    bodyGyro.Parent = hrp
+
+    bodyVelocity = Instance.new("BodyVelocity")
+    bodyVelocity.Velocity = Vector3.zero
+    bodyVelocity.MaxForce = Vector3.new(9e9, 9e9, 9e9)
+    bodyVelocity.P = 1250
+    bodyVelocity.Parent = hrp
+
+    RunService:BindToRenderStep("HaidzFly", Enum.RenderPriority.Character.Value, function()
+        if flying and hrp then
+            local cam = workspace.CurrentCamera
+            local dir = cam.CFrame.LookVector
+            local speed = tonumber(speedBox.Text) or 50
+            bodyGyro.CFrame = cam.CFrame
+            bodyVelocity.Velocity = dir * speed
+        end
+    end)
+end
+
+-- Bắt sự kiện khi click nút
+flyBtn.MouseButton1Click:Connect(function()
+    if flying then stopFly() else startFly() end
+end)
